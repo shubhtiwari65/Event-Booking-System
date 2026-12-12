@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/instrument-sans';
+
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1d2445;
+  --color-ink-soft: #3a4266;
+  --color-muted: #646e8e;
+  --color-line: #dce1ec;
+  --color-paper: #f4f6fb;
+  --color-marigold: #f2b705;
+  --color-marigold-deep: #d49d00;
+
+  /* One colour per event category, used on the ticket stub. */
+  --color-concert: #e05a47;
+  --color-conference: #2b7bb9;
+  --color-sports: #2e9e6a;
+  --color-theatre: #8a4fbf;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 2px;
+}
+
+/* The perforated edge between a ticket's stub and its body. */
+.perforation {
+  background-image: radial-gradient(circle, var(--color-paper) 3.5px, transparent 4px);
+  background-size: 12px 14px;
+  background-repeat: repeat-y;
+  background-position: center top;
+}
+
+/* Half-circle notches cut out of the top and bottom of the ticket at the perforation. */
+.ticket-notch::before,
+.ticket-notch::after {
+  content: '';
+  position: absolute;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--color-paper);
+}
+.ticket-notch::before { top: -11px; }
+.ticket-notch::after { bottom: -11px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+dialog::backdrop { background: rgb(29 36 69 / 0.55); }
