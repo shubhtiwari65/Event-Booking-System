@@ -1,8 +1,13 @@
 import { withTransaction, type TransactionRunner } from '../../db/pool';
-import { badRequest, notFound } from '../../errors/AppError';
+import { badRequest, conflict, forbidden, notFound } from '../../errors/AppError';
 import { systemClock, type Clock } from '../../lib/clock';
 import type { EventRepository } from '../events/event.repository';
-import type { Booking, BookingRepository } from './booking.repository';
+import type { Booking, BookingRepository, BookingWithEvent } from './booking.repository';
+
+export interface MyBooking extends BookingWithEvent {
+  /** True when the booking is confirmed and its event has not started yet. */
+  canCancel: boolean;
+}
 
 /** Multiplies in whole paise/cents so totals never pick up floating point noise. */
 const totalFor = (unitPrice: number, tickets: number) => Math.round(unitPrice * 100 * tickets) / 100;
@@ -42,6 +47,39 @@ export class BookingService {
         { userId, eventId, tickets, unitPrice: event.price, totalPrice: totalFor(event.price, tickets) },
         tx,
       );
+    });
+  }
+
+  /** The user's bookings, each flagged with whether it can still be cancelled. */
+  async listForUser(userId: string): Promise<MyBooking[]> {
+    const now = this.clock.now().getTime();
+    const bookings = await this.bookings.findByUser(userId);
+    return bookings.map((b) => ({
+      ...b,
+      canCancel: b.status === 'CONFIRMED' && b.event.startsAt.getTime() > now,
+    }));
+  }
+
+  /**
+   * Cancels a booking made by `userId` before its event starts and returns the
+   * tickets to the event. Booking and event rows are locked, so two simultaneous
+   * cancellations cannot both succeed.
+   */
+  cancel(userId: string, bookingId: string): Promise<Booking> {
+    return this.runInTransaction(async (tx) => {
+      const booking = await this.bookings.findByIdForUpdate(bookingId, tx);
+      if (!booking) throw notFound('Booking not found');
+      if (booking.userId !== userId) throw forbidden('You can only cancel your own bookings');
+      if (booking.status === 'CANCELLED') throw conflict('ALREADY_CANCELLED', 'This booking is already cancelled');
+
+      const event = await this.events.findByIdForUpdate(booking.eventId, tx);
+      if (!event) throw notFound('Event not found');
+      if (event.startsAt.getTime() <= this.clock.now().getTime()) {
+        throw badRequest('EVENT_STARTED', 'This event has already started, so the booking can no longer be cancelled');
+      }
+
+      await this.events.changeSeats(event.id, booking.tickets, tx);
+      return this.bookings.markCancelled(booking.id, tx);
     });
   }
 }

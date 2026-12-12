@@ -20,5 +20,13 @@ export function createBookingRouter(bookings: BookingService) {
     },
   );
 
+  router.get('/bookings/me', authenticate, async (req, res) => {
+    res.json(await bookings.listForUser(req.user!.id));
+  });
+
+  router.post('/bookings/:id/cancel', authenticate, validate(idParamSchema, 'params'), async (req, res) => {
+    res.json(await bookings.cancel(req.user!.id, res.locals.params.id));
+  });
+
   return router;
 }
