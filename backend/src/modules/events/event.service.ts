@@ -1,7 +1,7 @@
 import { conflict, notFound } from '../../errors/AppError';
 import { systemClock, type Clock } from '../../lib/clock';
 import type { Event, EventRepository } from './event.repository';
-import type { CreateEventInput, UpdateEventInput } from './event.schema';
+import type { CreateEventInput, SearchEventsInput, UpdateEventInput } from './event.schema';
 
 const PG_UNIQUE_VIOLATION = '23505';
 
@@ -24,6 +24,19 @@ export class EventService {
     const event = await this.events.findById(id);
     if (!event) throw notFound('Event not found');
     return event;
+  }
+
+  /** All events that have not started yet, soonest first. */
+  listUpcoming(): Promise<Event[]> {
+    return this.events.search({ from: this.clock.now() });
+  }
+
+  /**
+   * Searches events. Without an explicit `from` date only upcoming events are
+   * returned, matching what users see on the dashboard.
+   */
+  search(filters: SearchEventsInput): Promise<Event[]> {
+    return this.events.search({ ...filters, from: filters.from ?? this.clock.now() });
   }
 
   async update(id: string, changes: UpdateEventInput): Promise<Event> {

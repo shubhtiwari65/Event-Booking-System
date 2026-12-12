@@ -14,6 +14,17 @@ export interface Event {
   updatedAt: Date;
 }
 
+/** Filters understood by `EventRepository.search`, all combined with AND. */
+export interface EventFilters {
+  name?: string;
+  venue?: string;
+  category?: Category;
+  from?: Date;
+  to?: Date;
+  minPrice?: number;
+  maxPrice?: number;
+}
+
 export const toEvent = (row: any): Event => ({
   id: row.id,
   code: row.code,
@@ -37,6 +48,9 @@ const COLUMNS: Record<keyof UpdateEventInput, string> = {
   price: 'price',
   seatsAvailable: 'seats_available',
 };
+
+/** Escapes LIKE wildcards so user input is matched literally. */
+const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /** Data access for the events table. Methods accept an optional transaction client. */
 export class EventRepository {
@@ -65,6 +79,28 @@ export class EventRepository {
   async findByCode(code: string): Promise<Event | null> {
     const { rows } = await this.db.query('SELECT * FROM events WHERE UPPER(code) = UPPER($1)', [code]);
     return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  /** Returns events matching all filters, soonest first. */
+  async search(filters: EventFilters): Promise<Event[]> {
+    const where: string[] = [];
+    const params: unknown[] = [];
+    const add = (sql: string, value: unknown) => {
+      params.push(value);
+      where.push(sql.replace('?', `$${params.length}`));
+    };
+
+    if (filters.name) add(`name ILIKE ?`, likePattern(filters.name));
+    if (filters.venue) add(`venue ILIKE ?`, likePattern(filters.venue));
+    if (filters.category) add(`category = ?`, filters.category);
+    if (filters.from) add(`starts_at >= ?`, filters.from);
+    if (filters.to) add(`starts_at <= ?`, filters.to);
+    if (filters.minPrice !== undefined) add(`price >= ?`, filters.minPrice);
+    if (filters.maxPrice !== undefined) add(`price <= ?`, filters.maxPrice);
+
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const { rows } = await this.db.query(`SELECT * FROM events ${clause} ORDER BY starts_at ASC, name ASC`, params);
+    return rows.map(toEvent);
   }
 
   async update(id: string, changes: UpdateEventInput): Promise<Event | null> {

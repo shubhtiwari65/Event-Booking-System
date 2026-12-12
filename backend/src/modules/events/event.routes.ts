@@ -1,13 +1,22 @@
 import { Router } from 'express';
 import { authenticate, requireAdmin } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { createEventSchema, idParamSchema, updateEventSchema } from './event.schema';
+import { createEventSchema, idParamSchema, searchEventsSchema, updateEventSchema } from './event.schema';
 import type { EventService } from './event.service';
 
 /** All /api/events routes. Every route requires login; writes require an admin. */
 export function createEventRouter(events: EventService) {
   const router = Router();
   router.use(authenticate);
+
+  router.get('/', async (_req, res) => {
+    res.json(await events.listUpcoming());
+  });
+
+  // Declared before "/:id" so "search" is not mistaken for an id.
+  router.get('/search', validate(searchEventsSchema, 'query'), async (_req, res) => {
+    res.json(await events.search(res.locals.query));
+  });
 
   router.get('/:id', validate(idParamSchema, 'params'), async (_req, res) => {
     res.json(await events.getById(res.locals.params.id));
