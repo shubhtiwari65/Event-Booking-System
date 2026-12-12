@@ -17,7 +17,8 @@ afterAll(() => pool.end());
 
 describe('POST /api/events', () => {
   it('lets an admin create an event and returns it with an id', async () => {
-    const res = await request(app).post('/api/events').set('Authorization', admin.auth).send(eventPayload());
+    const payload = eventPayload();
+    const res = await request(app).post('/api/events').set('Authorization', admin.auth).send(payload);
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
@@ -29,7 +30,7 @@ describe('POST /api/events', () => {
       price: 1499.5,
       seatsAvailable: 200,
     });
-    expect(new Date(res.body.startsAt).toISOString()).toBe(eventPayload().startsAt);
+    expect(new Date(res.body.startsAt).toISOString()).toBe(payload.startsAt);
   });
 
   it('requires authentication (401)', async () => {

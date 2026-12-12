@@ -1,0 +1,84 @@
+import { pool, type Queryable } from '../../db/pool';
+import type { Category, CreateEventInput, UpdateEventInput } from './event.schema';
+
+export interface Event {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: Date;
+  price: number;
+  seatsAvailable: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const toEvent = (row: any): Event => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  venue: row.venue,
+  category: row.category,
+  startsAt: row.starts_at,
+  price: row.price,
+  seatsAvailable: row.seats_available,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+/** Maps API field names to database columns for partial updates. */
+const COLUMNS: Record<keyof UpdateEventInput, string> = {
+  code: 'code',
+  name: 'name',
+  venue: 'venue',
+  category: 'category',
+  startsAt: 'starts_at',
+  price: 'price',
+  seatsAvailable: 'seats_available',
+};
+
+/** Data access for the events table. Methods accept an optional transaction client. */
+export class EventRepository {
+  constructor(private readonly db: Queryable = pool) {}
+
+  async create(input: CreateEventInput): Promise<Event> {
+    const { rows } = await this.db.query(
+      `INSERT INTO events (code, name, venue, category, starts_at, price, seats_available)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [input.code, input.name, input.venue, input.category, input.startsAt, input.price, input.seatsAvailable],
+    );
+    return toEvent(rows[0]);
+  }
+
+  async findById(id: string, db: Queryable = this.db): Promise<Event | null> {
+    const { rows } = await db.query('SELECT * FROM events WHERE id = $1', [id]);
+    return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  /** Locks the event row until the surrounding transaction ends (prevents overbooking races). */
+  async findByIdForUpdate(id: string, db: Queryable): Promise<Event | null> {
+    const { rows } = await db.query('SELECT * FROM events WHERE id = $1 FOR UPDATE', [id]);
+    return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  async findByCode(code: string): Promise<Event | null> {
+    const { rows } = await this.db.query('SELECT * FROM events WHERE UPPER(code) = UPPER($1)', [code]);
+    return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  async update(id: string, changes: UpdateEventInput): Promise<Event | null> {
+    const entries = Object.entries(changes).filter(([, v]) => v !== undefined) as [keyof UpdateEventInput, unknown][];
+    const sets = entries.map(([key], i) => `${COLUMNS[key]} = $${i + 2}`);
+    const { rows } = await this.db.query(
+      `UPDATE events SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING *`,
+      [id, ...entries.map(([, v]) => v)],
+    );
+    return rows[0] ? toEvent(rows[0]) : null;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const { rowCount } = await this.db.query('DELETE FROM events WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+}

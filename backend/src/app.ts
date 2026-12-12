@@ -6,6 +6,9 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { UserRepository } from './modules/auth/user.repository';
+import { EventRepository } from './modules/events/event.repository';
+import { createEventRouter } from './modules/events/event.routes';
+import { EventService } from './modules/events/event.service';
 
 /**
  * Builds the Express application without starting a server,
@@ -22,7 +25,10 @@ export function createApp() {
 
   // Composition root: wire repositories -> services -> routers.
   const authService = new AuthService(new UserRepository(), bcryptHasher);
+  const eventRepository = new EventRepository();
+  const eventService = new EventService(eventRepository);
   app.use('/api/auth', createAuthRouter(authService));
+  app.use('/api/events', createEventRouter(eventService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
