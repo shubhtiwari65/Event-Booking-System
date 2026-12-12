@@ -1,6 +1,6 @@
 import { withTransaction, type TransactionRunner } from '../../db/pool';
 import { badRequest, conflict, forbidden, notFound } from '../../errors/AppError';
-import { systemClock, type Clock } from '../../lib/clock';
+import { hasStarted, systemClock, type Clock } from '../../lib/clock';
 import type { EventRepository } from '../events/event.repository';
 import type { Booking, BookingRepository, BookingWithEvent } from './booking.repository';
 
@@ -30,7 +30,7 @@ export class BookingService {
       const event = await this.events.findByIdForUpdate(eventId, tx);
       if (!event) throw notFound('Event not found');
 
-      if (event.startsAt.getTime() <= this.clock.now().getTime()) {
+      if (hasStarted(event.startsAt, this.clock)) {
         throw badRequest('EVENT_STARTED', 'This event has already started and can no longer be booked');
       }
       if (tickets > event.seatsAvailable) {
@@ -52,11 +52,10 @@ export class BookingService {
 
   /** The user's bookings, each flagged with whether it can still be cancelled. */
   async listForUser(userId: string): Promise<MyBooking[]> {
-    const now = this.clock.now().getTime();
     const bookings = await this.bookings.findByUser(userId);
     return bookings.map((b) => ({
       ...b,
-      canCancel: b.status === 'CONFIRMED' && b.event.startsAt.getTime() > now,
+      canCancel: b.status === 'CONFIRMED' && !hasStarted(b.event.startsAt, this.clock),
     }));
   }
 
@@ -74,7 +73,7 @@ export class BookingService {
 
       const event = await this.events.findByIdForUpdate(booking.eventId, tx);
       if (!event) throw notFound('Event not found');
-      if (event.startsAt.getTime() <= this.clock.now().getTime()) {
+      if (hasStarted(event.startsAt, this.clock)) {
         throw badRequest('EVENT_STARTED', 'This event has already started, so the booking can no longer be cancelled');
       }
 

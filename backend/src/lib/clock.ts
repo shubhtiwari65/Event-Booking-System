@@ -9,3 +9,6 @@ export interface Clock {
 export const systemClock: Clock = { now: () => new Date() };
 
 export const fixedClock = (date: Date): Clock => ({ now: () => new Date(date) });
+
+/** True once `startsAt` is now or in the past according to `clock`. */
+export const hasStarted = (startsAt: Date, clock: Clock) => startsAt.getTime() <= clock.now().getTime();
