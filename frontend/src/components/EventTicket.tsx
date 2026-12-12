@@ -45,7 +45,11 @@ export function EventTicket({ event, onBook }: Props) {
           <div>
             <p className="font-display text-lg font-semibold tabular-nums">{formatPrice(event.price)}</p>
             <p className={`text-sm ${fewLeft ? 'text-concert font-medium' : 'text-muted'}`}>
-              {availability.bookable ? `${event.seatsAvailable} seats left` : `Code ${event.code}`}
+              {availability.bookable
+                ? `${event.seatsAvailable} seats left`
+                : availability.reason === 'Sold out'
+                  ? 'No seats left'
+                  : 'Booking closed'}
             </p>
           </div>
           <button

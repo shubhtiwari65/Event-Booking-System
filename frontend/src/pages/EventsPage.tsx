@@ -55,7 +55,7 @@ export function EventsPage() {
           </div>
         )}
         {!!events.data?.length && (
-          <ul className="grid gap-5 md:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
             {events.data.map((event) => (
               <li key={event.id}>
                 <EventTicket event={event} onBook={setBooking} />
