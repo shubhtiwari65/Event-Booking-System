@@ -9,7 +9,10 @@ import { adminUser, regularUser, renderAt, signIn } from './renderApp';
 
 vi.mock('../api/endpoints', () => ({ api: { login: vi.fn(), register: vi.fn() } }));
 
-beforeEach(() => vi.mocked(api.login).mockReset());
+beforeEach(() => {
+  vi.mocked(api.login).mockReset();
+  vi.mocked(api.register).mockReset();
+});
 
 describe('LoginPage', () => {
   it('logs in, stores the session and goes to the events page', async () => {
@@ -26,7 +29,9 @@ describe('LoginPage', () => {
   });
 
   it('shows the server message when credentials are wrong', async () => {
-    vi.mocked(api.login).mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password'));
+    vi.mocked(api.login).mockImplementation(async () => {
+      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+    });
     renderAt('/login-form', <LoginPage />);
 
     await userEvent.type(screen.getByLabelText(/email/i), 'asha@example.com');

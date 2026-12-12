@@ -42,6 +42,7 @@ describe('EventsPage', () => {
 
     await userEvent.type(screen.getByLabelText(/search by name/i), 'jazz');
     await userEvent.selectOptions(screen.getByLabelText(/category/i), 'CONCERT');
+    await userEvent.click(screen.getByRole('button', { name: /venue, dates and price/i }));
     await userEvent.type(screen.getByLabelText(/max price/i), '2000');
     await userEvent.click(screen.getByRole('button', { name: /^search$/i }));
 
