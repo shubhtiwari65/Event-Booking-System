@@ -16,7 +16,7 @@ describe('bookingAvailability', () => {
   });
 
   it('reports "Started" before "Sold out" for past sold-out events', () => {
-    expect(bookingAvailability(makeEvent({ startsAt: inDays(-1), seatsAvailable: 0 })).reason).toBe('Started');
+    expect(bookingAvailability(makeEvent({ startsAt: inDays(-1), seatsAvailable: 0 }))).toEqual({ bookable: false, reason: 'Started' });
   });
 });
 
