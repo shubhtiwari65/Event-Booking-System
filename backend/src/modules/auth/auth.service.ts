@@ -9,6 +9,9 @@ export interface AuthResult {
   user: User;
 }
 
+const PG_UNIQUE_VIOLATION = '23505';
+const emailTaken = () => conflict('EMAIL_TAKEN', 'An account with this email already exists');
+
 /** Strips the password hash before a user leaves the service layer. */
 const toPublicUser = ({ passwordHash: _hash, ...user }: UserWithPassword): User => user;
 
@@ -22,12 +25,18 @@ export class AuthService {
 
   async register(input: RegisterInput): Promise<AuthResult> {
     if (await this.users.findByEmail(input.email)) {
-      throw conflict('EMAIL_TAKEN', 'An account with this email already exists');
+      throw emailTaken();
     }
     const passwordHash = await this.hasher.hash(input.password);
     // Public registration always creates regular users; admins come from the seed script.
-    const user = await this.users.create({ name: input.name, email: input.email, passwordHash, role: 'USER' });
-    return this.issue(user);
+    try {
+      const user = await this.users.create({ name: input.name, email: input.email, passwordHash, role: 'USER' });
+      return this.issue(user);
+    } catch (error: any) {
+      // Two simultaneous registrations can both pass the check above; the unique index decides.
+      if (error?.code === PG_UNIQUE_VIOLATION) throw emailTaken();
+      throw error;
+    }
   }
 
   async login(input: LoginInput): Promise<AuthResult> {
