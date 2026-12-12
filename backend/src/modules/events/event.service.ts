@@ -52,6 +52,12 @@ export class EventService {
     if (!deleted) throw notFound('Event not found');
   }
 
+  async addSeats(id: string, seats: number): Promise<Event> {
+    const event = await this.events.changeSeats(id, seats);
+    if (!event) throw notFound('Event not found');
+    return event;
+  }
+
   /** Rejects a code already used by a different event (case-insensitive). */
   private async assertCodeAvailable(code: string, exceptEventId?: string) {
     const existing = await this.events.findByCode(code);

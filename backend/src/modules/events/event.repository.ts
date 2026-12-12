@@ -117,4 +117,13 @@ export class EventRepository {
     const { rowCount } = await this.db.query('DELETE FROM events WHERE id = $1', [id]);
     return (rowCount ?? 0) > 0;
   }
+
+  /** Adjusts seats by `delta` (positive to add, negative to remove). */
+  async changeSeats(id: string, delta: number, db: Queryable = this.db): Promise<Event | null> {
+    const { rows } = await db.query(
+      `UPDATE events SET seats_available = seats_available + $2, updated_at = now() WHERE id = $1 RETURNING *`,
+      [id, delta],
+    );
+    return rows[0] ? toEvent(rows[0]) : null;
+  }
 }
